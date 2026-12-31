@@ -1,104 +1,40 @@
-# Smart Telegram Assistant (No-LLM)
+![Telegram-помощник](docs/cover.svg)
 
-Умный Telegram-бот‑помощник, который ощущается как нейросеть, но работает без LLM/нейросетей. В основе — правила, классический NLP, поиск, суммаризация (TextRank), диалоговый менеджер и устойчивый планировщик напоминаний.
+# Telegram-помощник
 
-## Возможности (MVP)
+Задачи и напоминания на русском языке, поиск по заметкам и краткие выжимки из текстов.
 
-- Понимание естественного текста (без команд) и классификация намерений.
-- Создание задач/напоминаний из фраз: "напомни завтра в 10 позвонить маме".
-- Повторения: daily/weekly/weekday/monthly + интервал.
-- Умные предложения: попросить время, поставить приоритет, добавить теги.
-- Суммаризация длинного текста (TextRank) + next steps.
-- Поиск по задачам/заметкам (BM25 + лемматизация + fuzzy).
-- Контекст сессии + уточняющие вопросы при неоднозначности.
-- Idempotency update_id, rate limiting, AuditLog.
+[Исходный код](app/main.py) · [Скачать ZIP](https://github.com/nikita8334750/telegram-task-assistant/archive/refs/heads/main.zip) · [Каталог проектов](https://github.com/nikita8334750/project-lab)
 
-## Быстрый старт
+## Пример диалога
 
-### 1) Получить токен
-Создайте бота через @BotFather и получите `BOT_TOKEN`.
+> Напомни завтра в 10 позвонить маме
 
-### 2) Скопировать `.env`
+Бот разбирает фразу локально, извлекает время и текст задачи. Команда `/list` показывает задачи, а `/plan` — план на день. Для обработки текста используются правила и TextRank. Ключ языковой модели не требуется.
+
+## Подготовка окружения
+
+1. Создайте бота через [BotFather](https://t.me/BotFather) и скопируйте [.env.example](.env.example) в локальный файл `.env`.
+2. Укажите `BOT_TOKEN`, `WEBHOOK_URL` и `WEBHOOK_SECRET`. Для вебхука нужен доступный Telegram адрес HTTPS. Проверьте параметры PostgreSQL и Redis в [Compose](docker-compose.yml).
+3. В каталоге проекта запустите сервисы и примените миграции.
 
 ```bash
-cp .env.example .env
+docker compose up -d postgres redis
+docker compose run --rm -v "./alembic:/app/alembic:ro" -v "./alembic.ini:/app/alembic.ini:ro" app alembic upgrade head
+docker compose up --build
 ```
 
-Заполните значения в `.env` (BOT_TOKEN, WEBHOOK_URL, WEBHOOK_SECRET).
+Файлы миграций подключаются к контейнеру отдельно. Текущая версия записывает адрес вебхука в журнал при старте. Храните журнал локально и скрывайте адрес перед передачей логов.
 
-### 3) Запуск docker-compose
+После запуска отправьте боту `/start`. Настройки Compose предназначены для разработки. Для внешнего размещения замените демонстрационные пароли и закройте доступ извне к портам баз данных.
 
-```bash
-docker-compose up --build
-```
+## Устройство проекта
 
-### 4) Применить миграции
+| Модуль | Назначение |
+| --- | --- |
+| [Обработчики](app/bot/handlers.py) | Команды и сообщения Telegram |
+| [Разбор текста](app/services/nlu) | Определение намерения и параметров задачи |
+| [Планировщик](app/services/scheduler) | Очередь напоминаний и отправка сообщений |
+| [Тесты](app/tests) | Проверка разбора пользовательских запросов |
 
-```bash
-docker-compose exec app alembic upgrade head
-```
-
-### 5) Настроить webhook
-
-Webhook устанавливается автоматически на старте приложения. Проверьте:
-
-```
-GET https://<ваш-домен>/webhook/<WEBHOOK_SECRET>
-```
-
-### 6) Проверка
-
-- Откройте бот в Telegram и отправьте `/start`.
-- Напишите: `напомни завтра в 10 позвонить маме`.
-- Проверьте `/list` и `/plan`.
-
-## Команды
-
-- `/start` — приветствие + кнопки.
-- `/help` — помощь.
-- `/plan` — план на день.
-- `/list` — список задач.
-- `/settings` — настройки (через `.env`).
-
-## Архитектура
-
-```
-app/
-  main.py
-  bot/ (handlers, keyboards, middlewares)
-  core/ (config, logging, idempotency)
-  db/ (models, repositories, migrations)
-  services/
-    nlu/ (intent_classifier, entity_extractor, dialog_manager)
-    scheduler/ (reminder_engine, tick_worker)
-    summarizer/ (textrank, action_items)
-    search/ (bm25 + lemmatization)
-    integrations/ (calendar stub)
-  tests/
-```
-
-## Планировщик напоминаний
-
-- В БД хранится `next_run_at`.
-- Планировщик каждые 30 секунд ставит задачу в очередь RQ.
-- Воркер берёт задания и отправляет напоминания.
-- DND учитывается при вычислении `next_run_at`.
-
-## Безопасность
-
-- Idempotency по `update_id`.
-- Secret webhook path + заголовок.
-- Ограничение запросов per user через Redis.
-- В логах — только структура, без пользовательских текстов.
-
-## Тесты
-
-```bash
-pytest
-```
-
-## Ограничения
-
-- Без LLM и нейросетей (строго).
-- Интеграции (календарь/почта) — заглушки.
-
+Внешние интеграции с почтой и календарём пока представлены заглушками.

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="180" viewBox="0 0 1040 180" role="img" aria-label="Task assistant">
+<rect width="1040" height="180" rx="18" fill="#101c30"/>
+<g font-family="Verdana, sans-serif">
+<text x="48" y="61" fill="#a6b8ff" font-size="18" letter-spacing="3">PYTHON · FASTAPI · REDIS</text>
+<text x="46" y="126" fill="#f7faff" font-size="50" font-weight="bold">Task assistant</text>
+</g>
+<path d="M35 20l9 9 18-21 M85 20h175 M35 53l9 9 18-21 M85 53h125 M35 85h27 M85 85h150" transform="translate(682 40)" stroke="#a6b8ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>

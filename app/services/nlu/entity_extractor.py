@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from typing import Any
 
 import dateparser
@@ -62,6 +63,18 @@ class EntityExtractor:
         return value
 
     def _extract_datetime(self, text: str) -> datetime | None:
+        # dateparser may parse only "завтра" and silently keep the current time.
+        match = re.search(
+            r"\b(сегодня|завтра|послезавтра)\s+(?:в\s+)?(\d{1,2})(?::(\d{2}))?(?![\d:])",
+            text, re.IGNORECASE,
+        )
+        if match:
+            day, hour, minute = match.groups()
+            if int(hour) >= 24 or int(minute or 0) >= 60:
+                return None
+            days = {"сегодня": 0, "завтра": 1, "послезавтра": 2}
+            local = datetime.now(ZoneInfo(self.timezone)) + timedelta(days=days[day.lower()])
+            return local.replace(hour=int(hour), minute=int(minute or 0), second=0, microsecond=0)
         settings = {
             "TIMEZONE": self.timezone,
             "RETURN_AS_TIMEZONE_AWARE": True,

@@ -10,6 +10,14 @@ def test_parse_date_relative() -> None:
     extractor = EntityExtractor("Europe/Berlin")
     entities = extractor.extract("напомни завтра в 10")
     assert entities.due_at is not None
+    assert entities.due_at.strftime("%H:%M:%S") == "10:00:00"
+
+
+def test_explicit_clock():
+    extractor = EntityExtractor("Asia/Tokyo")
+    due = extractor.extract("напомни завтра в 09:35 позвонить").due_at
+    assert due.strftime("%H:%M %z") == "09:35 +0900"
+    assert extractor.extract("завтра в 25:12").due_at is None
 
 
 def test_recurrence_weekday() -> None:

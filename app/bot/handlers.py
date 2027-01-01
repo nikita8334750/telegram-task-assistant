@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from zoneinfo import ZoneInfo
 from datetime import datetime, timezone, timedelta
 
 from aiogram import F, Router
@@ -72,7 +73,7 @@ async def cmd_plan(message: Message, session: Session) -> None:
         return
     lines = ["План на день:"]
     for task in tasks[:10]:
-        due = task.due_at.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M") if task.due_at else "без срока"
+        due = task.due_at.astimezone(ZoneInfo(user.timezone)).strftime("%Y-%m-%d %H:%M") if task.due_at else "без срока"
         lines.append(f"• {task.title} (⏰ {due})")
     await message.answer("\n".join(lines))
 
@@ -91,7 +92,7 @@ async def cmd_list(message: Message, session: Session) -> None:
         await message.answer("Список пуст.")
         return
     for task in tasks[:10]:
-        due_local = task.due_at.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M") if task.due_at else "без срока"
+        due_local = task.due_at.astimezone(ZoneInfo(user.timezone)).strftime("%Y-%m-%d %H:%M") if task.due_at else "без срока"
         text = (
             f"📝 {task.title}\n"
             f"⏰ {due_local}\n"
@@ -113,7 +114,10 @@ async def cmd_settings(message: Message) -> None:
 @router.callback_query(F.data.startswith("done:"))
 async def cb_done(callback: CallbackQuery, session: Session) -> None:
     task_id = int(callback.data.split(":")[1])
-    task = find_task_by_id(session, callback.from_user.id, task_id)
+    user = get_or_create_user(
+        session, callback.from_user.id, settings.default_timezone, settings.dnd_start, settings.dnd_end
+    )
+    task = find_task_by_id(session, user.id, task_id)
     if not task:
         await callback.message.answer("Задача не найдена.")
         await callback.answer()
@@ -127,13 +131,17 @@ async def cb_done(callback: CallbackQuery, session: Session) -> None:
 @router.callback_query(F.data.startswith("snooze:"))
 async def cb_snooze(callback: CallbackQuery, session: Session) -> None:
     _, task_id_raw, minutes_raw = callback.data.split(":")
-    task = find_task_by_id(session, callback.from_user.id, int(task_id_raw))
+    user = get_or_create_user(
+        session, callback.from_user.id, settings.default_timezone, settings.dnd_start, settings.dnd_end
+    )
+    task = find_task_by_id(session, user.id, int(task_id_raw))
     if not task:
         await callback.message.answer("Задача не найдена.")
         await callback.answer()
         return
     minutes = int(minutes_raw)
-    task.next_run_at = datetime.now(timezone.utc) + timedelta(minutes=minutes)
+    task.due_at = datetime.now(timezone.utc) + timedelta(minutes=minutes)
+    task.next_run_at = task.due_at
     update_task(session, task)
     await callback.message.answer(f"Перенесено на {minutes} минут.")
     await callback.answer()
@@ -142,13 +150,17 @@ async def cb_snooze(callback: CallbackQuery, session: Session) -> None:
 @router.callback_query(F.data.startswith("tomorrow:"))
 async def cb_tomorrow(callback: CallbackQuery, session: Session) -> None:
     task_id = int(callback.data.split(":")[1])
-    task = find_task_by_id(session, callback.from_user.id, task_id)
+    user = get_or_create_user(
+        session, callback.from_user.id, settings.default_timezone, settings.dnd_start, settings.dnd_end
+    )
+    task = find_task_by_id(session, user.id, task_id)
     if not task:
         await callback.message.answer("Задача не найдена.")
         await callback.answer()
         return
-    tomorrow = datetime.now(timezone.utc).replace(hour=10, minute=0, second=0, microsecond=0) + timedelta(days=1)
-    task.next_run_at = tomorrow
+    tomorrow = datetime.now(ZoneInfo(user.timezone)).replace(hour=10, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    task.due_at = tomorrow
+    task.next_run_at = apply_dnd(user.timezone, tomorrow, user.dnd_start, user.dnd_end)
     update_task(session, task)
     await callback.message.answer("Перенесено на завтра 10:00.")
     await callback.answer()
@@ -157,7 +169,10 @@ async def cb_tomorrow(callback: CallbackQuery, session: Session) -> None:
 @router.callback_query(F.data.startswith("delete:"))
 async def cb_delete(callback: CallbackQuery, session: Session) -> None:
     task_id = int(callback.data.split(":")[1])
-    task = find_task_by_id(session, callback.from_user.id, task_id)
+    user = get_or_create_user(
+        session, callback.from_user.id, settings.default_timezone, settings.dnd_start, settings.dnd_end
+    )
+    task = find_task_by_id(session, user.id, task_id)
     if not task:
         await callback.message.answer("Задача не найдена.")
         await callback.answer()
@@ -168,7 +183,7 @@ async def cb_delete(callback: CallbackQuery, session: Session) -> None:
     await callback.answer()
 
 
-@router.message()
+@router.message(F.text)
 async def free_text_handler(message: Message, session: Session, redis: Redis) -> None:
     limiter = RateLimiter(redis)
     if not limiter.allow(f"rate:{message.from_user.id}"):

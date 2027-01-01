@@ -24,6 +24,10 @@ async def _send(bot: Bot, chat_id: int, message: str) -> None:
 
 
 def tick() -> int:
+    return asyncio.run(_tick())
+
+
+async def _tick() -> int:
     now = datetime.now(timezone.utc)
     sent = 0
     bot = Bot(token=settings.bot_token)
@@ -40,7 +44,7 @@ def tick() -> int:
                 continue
             local_due = task.next_run_at
             message = f"⏰ {task.title}"
-            asyncio.run(_send(bot, user.telegram_id, message))
+            await _send(bot, user.telegram_id, message)
             sent += 1
             if task.recurrence:
                 next_at = next_recurrence(task.next_run_at, task.recurrence)
@@ -52,7 +56,7 @@ def tick() -> int:
         session.commit()
     finally:
         session.close()
-        asyncio.run(bot.session.close())
+        await bot.session.close()
     return sent
 
 

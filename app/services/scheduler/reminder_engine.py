@@ -3,10 +3,6 @@ from __future__ import annotations
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from app.core.config import get_settings
-
-settings = get_settings()
-
 
 def parse_time(value: str) -> time:
     hour, minute = value.split(":")

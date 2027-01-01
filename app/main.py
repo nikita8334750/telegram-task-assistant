@@ -39,9 +39,9 @@ dp.callback_query.middleware(RedisMiddleware(redis))
 
 @app.on_event("startup")
 async def startup() -> None:
-    webhook_url = f"{settings.webhook_url}/webhook/{settings.webhook_secret}"
-    await bot.set_webhook(webhook_url)
-    logger.info("webhook_set", url=webhook_url)
+    webhook_url = f"{settings.webhook_url.rstrip('/')}/webhook"
+    await bot.set_webhook(webhook_url, secret_token=settings.webhook_secret)
+    logger.info("webhook_set")
 
 
 @app.on_event("shutdown")
@@ -49,12 +49,10 @@ async def shutdown() -> None:
     await bot.session.close()
 
 
-@app.post("/webhook/{token}")
-async def telegram_webhook(request: Request, token: str, x_telegram_bot_api_secret_token: str | None = Header(None)) -> dict[str, str]:
+@app.post("/webhook")
+async def telegram_webhook(request: Request, x_telegram_bot_api_secret_token: str | None = Header(None)) -> dict[str, str]:
     REQUEST_COUNT.inc()
-    if token != settings.webhook_secret:
-        raise HTTPException(status_code=403, detail="Forbidden")
-    if x_telegram_bot_api_secret_token and x_telegram_bot_api_secret_token != settings.webhook_secret:
+    if x_telegram_bot_api_secret_token != settings.webhook_secret:
         raise HTTPException(status_code=403, detail="Forbidden")
 
     with REQUEST_LATENCY.time():

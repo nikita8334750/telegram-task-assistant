@@ -66,9 +66,8 @@ class EntityExtractor:
             "TIMEZONE": self.timezone,
             "RETURN_AS_TIMEZONE_AWARE": True,
             "PREFER_DATES_FROM": "future",
-            "LANGUAGE": "ru",
         }
-        found = search_dates(text, settings=settings)
+        found = search_dates(text, languages=["ru"], settings=settings)
         if found:
             return found[0][1]
         return None

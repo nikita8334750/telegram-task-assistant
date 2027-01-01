@@ -6,6 +6,17 @@
 
 [Исходный код](app/main.py) · [Скачать ZIP](https://github.com/nikita8334750/telegram-task-assistant/archive/refs/heads/main.zip) · [Каталог проектов](https://github.com/nikita8334750/project-lab)
 
+[![CI](https://github.com/nikita8334750/telegram-task-assistant/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nikita8334750/telegram-task-assistant/actions/workflows/ci.yml) · [MIT](LICENSE) · [Релизы](https://github.com/nikita8334750/telegram-task-assistant/releases)
+
+## Как это работает
+
+```mermaid
+flowchart LR
+    A["Сообщение"] --> B["распознавание даты"] --> C["очередь Redis"] --> D["уведомление"]
+```
+
+Отправьте «напомни завтра в 10 позвонить маме», затем запросите список задач командой `/list`.
+
 ## Пример диалога
 
 > Напомни завтра в 10 позвонить маме
@@ -24,7 +35,7 @@ docker compose run --rm -v "./alembic:/app/alembic:ro" -v "./alembic.ini:/app/al
 docker compose up --build
 ```
 
-Файлы миграций подключаются к контейнеру отдельно. Текущая версия записывает адрес вебхука в журнал при старте. Храните журнал локально и скрывайте адрес перед передачей логов.
+Файлы миграций подключаются к контейнеру отдельно. Укажите базовый HTTPS-адрес без пути. Бот регистрирует `/webhook` и проверяет секрет в заголовке Telegram. Для `WEBHOOK_SECRET` используйте случайную строку из букв латиницы, цифр, дефисов и подчёркиваний.
 
 После запуска отправьте боту `/start`. Настройки Compose предназначены для разработки. Для внешнего размещения замените демонстрационные пароли и закройте доступ извне к портам баз данных.
 

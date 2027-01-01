@@ -3,11 +3,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-import pymorphy2
+import pymorphy3
 from rank_bm25 import BM25Okapi
 from rapidfuzz import process
 
-morph = pymorphy2.MorphAnalyzer()
+morph = pymorphy3.MorphAnalyzer()
 
 
 def tokenize(text: str) -> list[str]:
